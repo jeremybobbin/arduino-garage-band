@@ -1,8 +1,8 @@
 #include <Servo.h>
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define LENGTH(x) (sizeof(x)/sizeof(*(x)))
 
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define RING(b, i) ((b)[(i)%LENGTH(b)])
 
 #define C3  131
@@ -58,28 +58,52 @@
 #define B6  1976
 
 
-int major[] = {
+int minor[] = {
 	C3,
 	D3,
-	E3,
+	DS3,
 	F3,
 	G3,
-	A3,
+	GS3,
 	B3,
 	C4,
 	D4,
-	E4,
+	DS4,
 	F4,
 	G4,
-	A4,
+	GS4,
 	B4,
 	C5,
 	D5,
-	E5,
+	DS5,
 	F5,
 	G5,
-	A5,
+	GS5,
 	B5,
+};
+
+int major[] = {
+	C3,
+	D3,
+	DS3,
+	F3,
+	G3,
+	GS3,
+	AS3,
+	C4,
+	D4,
+	DS4,
+	F4,
+	G4,
+	GS4,
+	AS4,
+	C5,
+	D5,
+	DS5,
+	F5,
+	G5,
+	GS5,
+	AS5,
 };
 
 
@@ -87,15 +111,15 @@ struct {
 	int pitch;
 	int len;
 } guitar[] = {
-	// 4
-	{0,  90},
-	{1,  90},
-	{2,  90},
-	{3,  90},
-	{4,  90},
-	{5,  90},
-	{6,  90},
-	{7,  90},
+	// 8
+	{0,  45},
+	{2,  45},
+	{4,  45},
+	{6,  45},
+	{5,  45},
+	{4,  45},
+	{3,  45},
+	{1,  45},
 };
 
 struct {
@@ -103,24 +127,34 @@ struct {
 	int len;
 } drums[] = {
 	// 4
-	{90, 180},
-	{80, 360},
-	{90, 360},
-	{80, 180},
+	{93, 180},
+	{76, 180},
+	{93, 180},
+	{76, 180},
+
+	// 6
+	{93, 60},
+	{76, 60},
+	{93, 60},
+	{76, 60},
+	{93, 60},
+	{76, 60},
 
 };
 
 Servo servo;
 
-int i = 0;
+int i;
+char buf[1024];
 
 /* guitar index & drum index */
 int gi, di;
 
+/* guitar sleep & drum sleep */
 int gs, ds;
 
-
 void setup() {
+	i = 0;
 	gi = 0;
 	di = 0;
 	gs = 0;
@@ -131,44 +165,39 @@ void setup() {
 
 }
 
-char buf[1024];
 void loop() {
-	/* guitar sleep & drum sleep */
+	int *scale;
+
+	/* if the guitar is awake & ready to play */
 	if (gs == 0) {
-		if (RING(guitar, gi).pitch >= 0) {
-			tone(2, RING(major, RING(guitar, gi).pitch+(gi/LENGTH(guitar))));
-			gs = RING(guitar, gi).len;
-			sprintf(buf, "setting gs: %d\n", gs);
-			Serial.print(buf);
+
+		/* play major scale on even passes */
+		/* and on every pass, play three whole-steps up */
+		if (gi/LENGTH(guitar) % 2) {
+			tone(2, RING(major, RING(guitar, gi).pitch+(gi/LENGTH(guitar)*3)));
 		} else {
-			noTone(2);
+			tone(2, RING(minor, RING(guitar, gi).pitch+(gi/LENGTH(guitar)*3)));
 		}
+
+		gs = RING(guitar, gi).len;
 		gi++;
 	}
 
+	/* if the drums are awake & ready to play */
 	if (ds == 0) {
 		servo.write(RING(drums, di).angle);
 
 		ds = RING(drums, di).len;
-		sprintf(buf, "setting ds: %d\n", ds);
-		Serial.print(buf);
 		di++;
 	}
 
 	/* sleep minimum amount of time required until the next note */
 	int t = MIN(ds, gs);
-	delay(t*4);
 
-	sprintf(buf, "sleeping %d\n", t);
-	Serial.print(buf);
+	delay(t*4);
 
 	ds -= t;
 	gs -= t;
-
-	sprintf(buf, "ds: %d, gs: %d\n", ds, gs);
-	Serial.print(buf);
-	sprintf(buf, "di: %d, gi: %d\n", di, gi);
-	Serial.print(buf);
 
 	i++;
 }
