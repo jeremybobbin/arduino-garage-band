@@ -136,8 +136,7 @@ void loop() {
 	/* guitar sleep & drum sleep */
 	if (gs == 0) {
 		if (RING(guitar, gi).pitch >= 0) {
-			tone(2, major[(RING(guitar, gi).pitch)%LENGTH(major)]);
-
+			tone(2, RING(major, RING(guitar, gi).pitch+(gi/LENGTH(guitar))));
 			gs = RING(guitar, gi).len;
 			sprintf(buf, "setting gs: %d\n", gs);
 			Serial.print(buf);
@@ -170,8 +169,6 @@ void loop() {
 	Serial.print(buf);
 	sprintf(buf, "di: %d, gi: %d\n", di, gi);
 	Serial.print(buf);
-	gi = gi % LENGTH(guitar);
-	di = di % LENGTH(drums);
 
 	i++;
 }
