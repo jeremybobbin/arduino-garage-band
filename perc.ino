@@ -2,6 +2,9 @@
 
 #define LENGTH(x) (sizeof(x)/sizeof(*(x)))
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define RING(b, i) ((b)[(i)%LENGTH(b)])
+
 #define C3  131
 #define CS3 139
 #define D3  147
@@ -80,124 +83,95 @@ int major[] = {
 };
 
 
-struct Note {
+struct {
 	int pitch;
 	int len;
-};
-
-struct Note notes[] = {
+} guitar[] = {
 	// 4
 	{0,  90},
+	{1,  90},
+	{2,  90},
+	{3,  90},
 	{4,  90},
-	{0,  90},
-	{4,  90},
+	{5,  90},
+	{6,  90},
+	{7,  90},
+};
 
-	// 5
-	{2,  72},
-	{1,  72},
-	{3,  72},
-	{5,  72},
-	{4,  72},
-
-	// 8
-	{0,  45},
-	{2,  45},
-	{4,  45},
-	{8,  45},
-	{9,  45},
-	{8,  45},
-	{9,  45},
-	{8,  45},
-
+struct {
+	int angle;
+	int len;
+} drums[] = {
 	// 4
-	{0,  90},
-	{4,  90},
-	{0,  90},
-	{4,  90},
-
-	// 9
-	{0,  40},
-	{1,  40},
-	{2,  40},
-
-	{3,  40},
-	{4,  40},
-	{5,  40},
-
-	{6,  40},
-	{7,  40},
-	{8,  40},
-
-
-	// 6
-	{0,  60},
-	{1,  60},
-	{2,  60},
-	{3,  60},
-	{4,  60},
-	{5,  60},
-};
-
-
-/*
-int strikes[] = {
-	{60},
-	{60},
-	{60},
-	{60},
-	{60},
-	{60},
+	{90, 180},
+	{80, 360},
+	{90, 360},
+	{80, 180},
 
 };
-*/
 
 Servo servo;
 
 int i = 0;
 
+/* guitar index & drum index */
+int gi, di;
+
+int gs, ds;
+
+
 void setup() {
+	gi = 0;
+	di = 0;
+	gs = 0;
+	ds = 0;
+
 	servo.attach(3);
 	Serial.begin(9600);
+
 }
 
-/*
+char buf[1024];
 void loop() {
-	char buf[128];
-	struct Note *n = &notes[i%(LENGTH(notes))];
-	int j = i / LENGTH(notes);
+	/* guitar sleep & drum sleep */
+	if (gs == 0) {
+		if (RING(guitar, gi).pitch >= 0) {
+			tone(2, major[(RING(guitar, gi).pitch)%LENGTH(major)]);
 
-	if (n->pitch >= 0) {
-		tone(2, major[(n->pitch+(j))%LENGTH(major)], n->len*2);
-	} else {
-		noTone(2);
+			gs = RING(guitar, gi).len;
+			sprintf(buf, "setting gs: %d\n", gs);
+			Serial.print(buf);
+		} else {
+			noTone(2);
+		}
+		gi++;
 	}
 
-	sprintf(buf, "playing %d note(%d) %d for %d\n", j, i, n->pitch, n->len);
+	if (ds == 0) {
+		servo.write(RING(drums, di).angle);
+
+		ds = RING(drums, di).len;
+		sprintf(buf, "setting ds: %d\n", ds);
+		Serial.print(buf);
+		di++;
+	}
+
+	/* sleep minimum amount of time required until the next note */
+	int t = MIN(ds, gs);
+	delay(t*4);
+
+	sprintf(buf, "sleeping %d\n", t);
 	Serial.print(buf);
 
-	delay(n->len*2);
-	i++;
-}
-*/
+	ds -= t;
+	gs -= t;
 
-void loop() {
-	char buf[128];
-	struct Note *n = &notes[i%(LENGTH(notes))];
-	int j = i / LENGTH(notes);
+	sprintf(buf, "ds: %d, gs: %d\n", ds, gs);
+	Serial.print(buf);
+	sprintf(buf, "di: %d, gi: %d\n", di, gi);
+	Serial.print(buf);
+	gi = gi % LENGTH(guitar);
+	di = di % LENGTH(drums);
 
-	if (n->pitch >= 0) {
-		servo.write(90);
-		delay((((long)n->len)*500/180));
-		servo.write(78);
-	} else {
-		noTone(2);
-	}
-
-	//sprintf(buf, "72*500 = %ld; 72*500/90 = %3\n", (long)72*(long)500, 72*500/90);
-	//Serial.print(buf);
-	//sprintf(buf, "playing %d note(%d) %d for %d\n", j, i, n->pitch, (((long)n->len)*500/180));
-	//Serial.print(buf);
-
-	delay((((long)n->len)*500/180));
 	i++;
 }
